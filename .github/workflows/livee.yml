@@ -1,3 +1,4 @@
+
 name: Generate Live Events M3U Playlist
 
 on:
@@ -31,150 +32,52 @@ jobs:
           import re
           import sys
           import urllib.request
-          import base64
 
           JSON_URL = os.environ.get("JSON_URL", "").strip()
           OUTPUT_FILE = "events.m3u"
 
           if not JSON_URL:
-              print("ERROR: JSON_URL secret is not configured.")
-              sys.exit(1)
+              sys.exit("ERROR: JSON_URL secret is missing.")
 
-          def normalize_hex(value):
-              if not isinstance(value, str):
-                  return ""
-
-              value = value.strip()
-
-              if value.lower().startswith("0x"):
-                  value = value[2:]
-
-              if re.fullmatch(r"[0-9a-fA-F]+", value):
-                  return value.lower()
-
-              return ""
-
-          def normalize_b64(value):
-              if not isinstance(value, str):
-                  return ""
-
-              value = value.strip()
-
-              try:
-                  decoded = base64.urlsafe_b64decode(
-                      value + "=" * (-len(value) % 4)
-                  )
-                  return decoded.hex()
-              except Exception:
-                  return ""
-
-          def normalize_key(value):
-              if not isinstance(value, str):
-                  return ""
-
-              value = value.strip()
-
-              hex_value = normalize_hex(value)
-
-              if hex_value:
-                  return hex_value
-
-              return normalize_b64(value)
+          def clean(value):
+              return str(value or "").replace("\r", " ").replace("\n", " ").strip()
 
           def get_clearkey(stream):
-              candidates = []
+              # Your JSON stores the ClearKey pair in the "api" field.
+              api = clean(stream.get("api"))
 
-              for field in ("key", "keys", "drm", "clearkey"):
-                  value = stream.get(field)
+              if not api:
+                  return None
 
-                  if value:
-                      candidates.append(value)
-
-              for drm in candidates:
-
-                  if isinstance(drm, str):
-                      drm = drm.strip()
-
-                      # KID:KEY format
-                      if ":" in drm and not drm.startswith("{"):
-                          kid, key = drm.split(":", 1)
-                          kid = normalize_key(kid)
-                          key = normalize_key(key)
-
-                          if len(kid) == 32 and len(key) == 32:
-                              return f"{kid}:{key}"
-
-                      # JSON stored as a string
-                      if drm.startswith("{") or drm.startswith("["):
-                          try:
-                              drm = json.loads(drm)
-                          except Exception:
-                              continue
-
-                  if isinstance(drm, list):
-                      for item in drm:
-                          if isinstance(item, dict):
-                              result = extract_pair(item)
-                              if result:
-                                  return result
-
-                  if isinstance(drm, dict):
-
-                      # Standard ClearKey JWK format
-                      if isinstance(drm.get("keys"), list):
-                          for item in drm["keys"]:
-                              if isinstance(item, dict):
-                                  result = extract_pair(item)
-                                  if result:
-                                      return result
-
-                      result = extract_pair(drm)
-
-                      if result:
-                          return result
-
-              return ""
-
-          def extract_pair(obj):
-              kid = (
-                  obj.get("kid")
-                  or obj.get("key_id")
-                  or obj.get("keyId")
-                  or obj.get("KID")
+              # Expected format: 32-character KID:32-character KEY
+              match = re.fullmatch(
+                  r"([0-9a-fA-F]{32}):([0-9a-fA-F]{32})",
+                  api
               )
 
-              key = (
-                  obj.get("k")
-                  or obj.get("key")
-                  or obj.get("value")
-                  or obj.get("KEY")
-              )
+              if not match:
+                  return None
 
-              if not kid or not key:
-                  return ""
+              kid, key = match.groups()
+              return f"{kid.lower()}:{key.lower()}"
 
-              kid = normalize_key(kid)
-              key = normalize_key(key)
-
-              if len(kid) == 32 and len(key) == 32:
-                  return f"{kid}:{key}"
-
-              return ""
-
-          def parse_headers(raw_url):
+          def parse_stream_url(raw_url):
               parts = raw_url.split("|")
-              base_url = parts[0].strip()
+              url = parts[0].strip()
               headers = {}
 
               for part in parts[1:]:
-                  for sub in re.split(
-                      r'&(?=(?:[^"]*"[^"]*")*[^"]*$)', part
-                  ):
-                      if "=" in sub:
-                          k, v = sub.split("=", 1)
-                          headers[k.strip().lower()] = v.strip().strip('"')
+                  for item in part.split("&"):
+                      if "=" not in item:
+                          continue
 
-              return base_url, headers
+                      name, value = item.split("=", 1)
+                      headers[name.strip().lower()] = value.strip().strip('"')
+
+              return url, headers
+
+          def safe_attribute(value):
+              return clean(value).replace('"', "'")
 
           try:
               request = urllib.request.Request(
@@ -185,49 +88,46 @@ jobs:
               )
 
               with urllib.request.urlopen(request, timeout=30) as response:
-                  data = json.loads(
-                      response.read().decode("utf-8")
-                  )
+                  data = json.loads(response.read().decode("utf-8"))
 
               matches = data.get("matches", [])
 
               if not isinstance(matches, list):
-                  raise ValueError("JSON 'matches' must be a list")
+                  raise ValueError("Invalid JSON: matches must be a list.")
 
               lines = ["#EXTM3U"]
 
               total_streams = 0
-              drm_streams = 0
-              skipped_streams = 0
+              clearkey_count = 0
+              no_key_count = 0
+              invalid_key_count = 0
 
               for match in matches:
 
-                  group_title = str(
+                  group_title = safe_attribute(
                       match.get("title") or "Live Events"
-                  ).strip()
+                  )
 
                   streams = match.get("streams") or []
 
                   for stream in streams:
 
-                      channel_name = str(
-                          stream.get("name") or "Stream"
-                      ).strip()
+                      channel_name = clean(
+                          stream.get("name") or "Live Stream"
+                      )
 
-                      raw_url = str(
-                          stream.get("url") or ""
-                      ).strip()
-
-                      raw_url = raw_url.replace("\\/", "/")
+                      raw_url = clean(stream.get("url"))
 
                       if not raw_url.startswith(("http://", "https://")):
-                          skipped_streams += 1
                           continue
 
-                      base_url, headers = parse_headers(raw_url)
+                      stream_url, headers = parse_stream_url(raw_url)
 
-                      if base_url.endswith("?"):
-                          base_url = base_url[:-1]
+                      if not stream_url:
+                          continue
+
+                      if stream_url.endswith("?"):
+                          stream_url = stream_url[:-1]
 
                       drm_key = get_clearkey(stream)
 
@@ -236,23 +136,35 @@ jobs:
                           f'group-title="{group_title}",{channel_name}'
                       )
 
+                      # DASH ClearKey configuration
                       if drm_key:
+                          lines.append(
+                              "#KODIPROP:inputstream=inputstream.adaptive"
+                          )
+                          lines.append(
+                              "#KODIPROP:inputstream.adaptive.manifest_type=mpd"
+                          )
                           lines.append(
                               "#KODIPROP:inputstream.adaptive.license_type=org.w3.clearkey"
                           )
                           lines.append(
                               f"#KODIPROP:inputstream.adaptive.license_key={drm_key}"
                           )
-                          drm_streams += 1
+
+                          clearkey_count += 1
+
+                      elif clean(stream.get("api")):
+                          invalid_key_count += 1
+
+                      else:
+                          no_key_count += 1
+
+                      # Preserve stream headers
+                      stream_headers = {}
 
                       origin = headers.get("origin")
-                      referer = (
-                          headers.get("referer")
-                          or headers.get("referrer")
-                      )
+                      referer = headers.get("referer") or headers.get("referrer")
                       user_agent = headers.get("user-agent")
-
-                      stream_headers = {}
 
                       if origin:
                           stream_headers["Origin"] = origin
@@ -273,14 +185,14 @@ jobs:
                               stream_headers[key] = value
 
                       if stream_headers:
-                          encoded_headers = "&".join(
+                          header_string = "&".join(
                               f"{key}={value}"
                               for key, value in stream_headers.items()
                           )
 
                           lines.append(
                               "#KODIPROP:inputstream.adaptive.stream_headers="
-                              + encoded_headers
+                              + header_string
                           )
 
                       if origin:
@@ -293,38 +205,34 @@ jobs:
                               f"#EXTVLCOPT:http-referrer={referer}"
                           )
 
-                      lines.append(base_url)
+                      lines.append(stream_url)
 
                       total_streams += 1
 
-              with open(
-                  OUTPUT_FILE, "w", encoding="utf-8"
-              ) as output:
-                  output.write("\n".join(lines) + "\n")
-
-              print("--------------------------------")
-              print("PLAYLIST GENERATION COMPLETE")
-              print("--------------------------------")
-              print(f"Matches: {len(matches)}")
-              print(f"Streams: {total_streams}")
-              print(f"ClearKey streams: {drm_streams}")
-              print(f"Skipped streams: {skipped_streams}")
-              print(f"Output: {OUTPUT_FILE}")
-              print("--------------------------------")
-
               if total_streams == 0:
-                  print("ERROR: No valid streams generated.")
-                  sys.exit(1)
+                  sys.exit("ERROR: No valid streams found.")
 
-              if drm_streams == 0:
-                  print(
-                      "WARNING: No ClearKeys detected. "
-                      "Check the JSON DRM field structure."
-                  )
+              with open(OUTPUT_FILE, "w", encoding="utf-8") as file:
+                  file.write("\n".join(lines) + "\n")
+
+              print("===================================")
+              print("LIVE EVENTS PLAYLIST GENERATED")
+              print("===================================")
+              print(f"Total matches: {len(matches)}")
+              print(f"Total streams: {total_streams}")
+              print(f"ClearKey streams: {clearkey_count}")
+              print(f"Streams without keys: {no_key_count}")
+              print(f"Invalid API key formats: {invalid_key_count}")
+              print(f"Output file: {OUTPUT_FILE}")
+              print("===================================")
+
+              if clearkey_count == 0:
+                  print("WARNING: No valid ClearKey pairs detected.")
 
           except Exception as error:
               print(f"ERROR: {error}", file=sys.stderr)
               sys.exit(1)
+
           PYTHON
 
       - name: Commit and push updated playlist
