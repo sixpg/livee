@@ -25,99 +25,315 @@ jobs:
         env:
           JSON_URL: ${{ secrets.JSON_URL }}
         run: |
-          python3 - << 'EOF'
+          python3 - << 'PYTHON'
           import json
           import os
           import re
           import sys
           import urllib.request
+          import base64
 
           JSON_URL = os.environ.get("JSON_URL", "").strip()
+          OUTPUT_FILE = "events.m3u"
+
           if not JSON_URL:
-              print("Error: JSON_URL secret is not set.", file=sys.stderr)
+              print("ERROR: JSON_URL secret is not configured.")
               sys.exit(1)
 
-          OUTPUT_FILE = os.environ.get("OUTPUT_FILE", "").strip() or "events.m3u"
+          def normalize_hex(value):
+              if not isinstance(value, str):
+                  return ""
 
-          req = urllib.request.Request(
-              JSON_URL,
-              headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
-          )
-          with urllib.request.urlopen(req, timeout=30) as resp:
-              data = json.loads(resp.read().decode("utf-8"))
+              value = value.strip()
 
-          lines = ["#EXTM3U"]
+              if value.lower().startswith("0x"):
+                  value = value[2:]
 
-          for match in data.get("matches", []):
-              group_title = (match.get("title") or "Live Events").strip()
-              streams = match.get("streams") or []
+              if re.fullmatch(r"[0-9a-fA-F]+", value):
+                  return value.lower()
 
-              for stream in streams:
-                  channel_name = (stream.get("name") or "Stream").strip()
-                  raw_url = (stream.get("url") or "").strip()
-                  drm_key = stream.get("key")
+              return ""
 
-                  raw_url = raw_url.replace("\\/", "/")
+          def normalize_b64(value):
+              if not isinstance(value, str):
+                  return ""
 
-                  if not raw_url.startswith(("http://", "https://")):
-                      continue
+              value = value.strip()
 
-                  parts = raw_url.split("|")
-                  base_url = parts[0].strip()
+              try:
+                  decoded = base64.urlsafe_b64decode(
+                      value + "=" * (-len(value) % 4)
+                  )
+                  return decoded.hex()
+              except Exception:
+                  return ""
 
-                  if base_url.endswith("?"):
-                      base_url = base_url[:-1]
+          def normalize_key(value):
+              if not isinstance(value, str):
+                  return ""
 
-                  headers = {}
-                  for part in parts[1:]:
-                      part = part.strip()
-                      if not part:
+              value = value.strip()
+
+              hex_value = normalize_hex(value)
+
+              if hex_value:
+                  return hex_value
+
+              return normalize_b64(value)
+
+          def get_clearkey(stream):
+              candidates = []
+
+              for field in ("key", "keys", "drm", "clearkey"):
+                  value = stream.get(field)
+
+                  if value:
+                      candidates.append(value)
+
+              for drm in candidates:
+
+                  if isinstance(drm, str):
+                      drm = drm.strip()
+
+                      # KID:KEY format
+                      if ":" in drm and not drm.startswith("{"):
+                          kid, key = drm.split(":", 1)
+                          kid = normalize_key(kid)
+                          key = normalize_key(key)
+
+                          if len(kid) == 32 and len(key) == 32:
+                              return f"{kid}:{key}"
+
+                      # JSON stored as a string
+                      if drm.startswith("{") or drm.startswith("["):
+                          try:
+                              drm = json.loads(drm)
+                          except Exception:
+                              continue
+
+                  if isinstance(drm, list):
+                      for item in drm:
+                          if isinstance(item, dict):
+                              result = extract_pair(item)
+                              if result:
+                                  return result
+
+                  if isinstance(drm, dict):
+
+                      # Standard ClearKey JWK format
+                      if isinstance(drm.get("keys"), list):
+                          for item in drm["keys"]:
+                              if isinstance(item, dict):
+                                  result = extract_pair(item)
+                                  if result:
+                                      return result
+
+                      result = extract_pair(drm)
+
+                      if result:
+                          return result
+
+              return ""
+
+          def extract_pair(obj):
+              kid = (
+                  obj.get("kid")
+                  or obj.get("key_id")
+                  or obj.get("keyId")
+                  or obj.get("KID")
+              )
+
+              key = (
+                  obj.get("k")
+                  or obj.get("key")
+                  or obj.get("value")
+                  or obj.get("KEY")
+              )
+
+              if not kid or not key:
+                  return ""
+
+              kid = normalize_key(kid)
+              key = normalize_key(key)
+
+              if len(kid) == 32 and len(key) == 32:
+                  return f"{kid}:{key}"
+
+              return ""
+
+          def parse_headers(raw_url):
+              parts = raw_url.split("|")
+              base_url = parts[0].strip()
+              headers = {}
+
+              for part in parts[1:]:
+                  for sub in re.split(
+                      r'&(?=(?:[^"]*"[^"]*")*[^"]*$)', part
+                  ):
+                      if "=" in sub:
+                          k, v = sub.split("=", 1)
+                          headers[k.strip().lower()] = v.strip().strip('"')
+
+              return base_url, headers
+
+          try:
+              request = urllib.request.Request(
+                  JSON_URL,
+                  headers={
+                      "User-Agent": "Mozilla/5.0"
+                  }
+              )
+
+              with urllib.request.urlopen(request, timeout=30) as response:
+                  data = json.loads(
+                      response.read().decode("utf-8")
+                  )
+
+              matches = data.get("matches", [])
+
+              if not isinstance(matches, list):
+                  raise ValueError("JSON 'matches' must be a list")
+
+              lines = ["#EXTM3U"]
+
+              total_streams = 0
+              drm_streams = 0
+              skipped_streams = 0
+
+              for match in matches:
+
+                  group_title = str(
+                      match.get("title") or "Live Events"
+                  ).strip()
+
+                  streams = match.get("streams") or []
+
+                  for stream in streams:
+
+                      channel_name = str(
+                          stream.get("name") or "Stream"
+                      ).strip()
+
+                      raw_url = str(
+                          stream.get("url") or ""
+                      ).strip()
+
+                      raw_url = raw_url.replace("\\/", "/")
+
+                      if not raw_url.startswith(("http://", "https://")):
+                          skipped_streams += 1
                           continue
-                      sub_parts = re.split(r'&(?=(?:[^"]*"[^"]*")*[^"]*$)', part)
-                      for sub in sub_parts:
-                          if "=" in sub:
-                              k, v = sub.split("=", 1)
-                              headers[k.strip().lower()] = v.strip()
 
-                  lines.append(f'#EXTINF:-1 player-buffer="5" group-title="{group_title}",{channel_name}')
+                      base_url, headers = parse_headers(raw_url)
 
-                  if drm_key:
-                      lines.append("#KODIPROP:inputstream.adaptive.license_type=clearkey")
-                      lines.append(f"#KODIPROP:inputstream.adaptive.license_key={drm_key}")
+                      if base_url.endswith("?"):
+                          base_url = base_url[:-1]
 
-                  origin = headers.get("origin")
-                  referer = headers.get("referer") or headers.get("referrer")
-                  user_agent = headers.get("user-agent")
+                      drm_key = get_clearkey(stream)
 
-                  if origin:
-                      lines.append(f"#KODIPROP:inputstream.adaptive.stream_headers=origin={origin}")
-                  if referer:
-                      lines.append(f"#KODIPROP:inputstream.adaptive.stream_headers=referer={referer}")
-                  if user_agent:
-                      lines.append(f"#KODIPROP:inputstream.adaptive.stream_headers=user-agent={user_agent}")
+                      lines.append(
+                          f'#EXTINF:-1 player-buffer="5" '
+                          f'group-title="{group_title}",{channel_name}'
+                      )
 
-                  for h_key, h_val in headers.items():
-                      if h_key not in ("origin", "referer", "referrer", "user-agent"):
-                          lines.append(f"#KODIPROP:inputstream.adaptive.stream_headers={h_key}={h_val}")
+                      if drm_key:
+                          lines.append(
+                              "#KODIPROP:inputstream.adaptive.license_type=org.w3.clearkey"
+                          )
+                          lines.append(
+                              f"#KODIPROP:inputstream.adaptive.license_key={drm_key}"
+                          )
+                          drm_streams += 1
 
-                  if origin:
-                      lines.append(f"#EXTVLCOPT:http-origin={origin}")
-                  if referer:
-                      lines.append(f"#EXTVLCOPT:http-referrer={referer}")
+                      origin = headers.get("origin")
+                      referer = (
+                          headers.get("referer")
+                          or headers.get("referrer")
+                      )
+                      user_agent = headers.get("user-agent")
 
-                  lines.append(base_url)
+                      stream_headers = {}
 
-          with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
-              f.write("\n".join(lines) + "\n")
+                      if origin:
+                          stream_headers["Origin"] = origin
 
-          print(f"Successfully generated {OUTPUT_FILE} with {len(lines)} lines.")
-          EOF
+                      if referer:
+                          stream_headers["Referer"] = referer
+
+                      if user_agent:
+                          stream_headers["User-Agent"] = user_agent
+
+                      for key, value in headers.items():
+                          if key not in (
+                              "origin",
+                              "referer",
+                              "referrer",
+                              "user-agent"
+                          ):
+                              stream_headers[key] = value
+
+                      if stream_headers:
+                          encoded_headers = "&".join(
+                              f"{key}={value}"
+                              for key, value in stream_headers.items()
+                          )
+
+                          lines.append(
+                              "#KODIPROP:inputstream.adaptive.stream_headers="
+                              + encoded_headers
+                          )
+
+                      if origin:
+                          lines.append(
+                              f"#EXTVLCOPT:http-origin={origin}"
+                          )
+
+                      if referer:
+                          lines.append(
+                              f"#EXTVLCOPT:http-referrer={referer}"
+                          )
+
+                      lines.append(base_url)
+
+                      total_streams += 1
+
+              with open(
+                  OUTPUT_FILE, "w", encoding="utf-8"
+              ) as output:
+                  output.write("\n".join(lines) + "\n")
+
+              print("--------------------------------")
+              print("PLAYLIST GENERATION COMPLETE")
+              print("--------------------------------")
+              print(f"Matches: {len(matches)}")
+              print(f"Streams: {total_streams}")
+              print(f"ClearKey streams: {drm_streams}")
+              print(f"Skipped streams: {skipped_streams}")
+              print(f"Output: {OUTPUT_FILE}")
+              print("--------------------------------")
+
+              if total_streams == 0:
+                  print("ERROR: No valid streams generated.")
+                  sys.exit(1)
+
+              if drm_streams == 0:
+                  print(
+                      "WARNING: No ClearKeys detected. "
+                      "Check the JSON DRM field structure."
+                  )
+
+          except Exception as error:
+              print(f"ERROR: {error}", file=sys.stderr)
+              sys.exit(1)
+          PYTHON
 
       - name: Commit and push updated playlist
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+
           git add events.m3u
+
           if git diff --staged --quiet; then
             echo "No changes to events.m3u"
           else
