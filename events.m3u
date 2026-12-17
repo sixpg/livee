@@ -13,8 +13,6 @@ https://live.msnetworks.net/ten-sports/master.m3u8
 https://d1iwj24qiokrul.cloudfront.net/live/media/Zee_Zest_SD/dash/Zee_Zest_SD.mpd
 #EXTINF:-1 player-buffer="5" group-title="International League T20",UNITE8 SPORTS - IN
 https://d1iwj24qiokrul.cloudfront.net/live/media/Unite8_Sports_1_HD/dash/Unite8_Sports_1_HD.mpd
-#EXTINF:-1 player-buffer="5" group-title="Al-Riyadh vs Al-Ittihad",CRICFy LIVE
-https://live3979.zundrixmediapipeline.com/live/channel11.m3u8
 #EXTINF:-1 player-buffer="5" group-title="Al-Hilal vs Abha",FOX DEPORTES - AQ
 https://otte.cache.aiv-cdn.net/bom-nitro/live/clients/dash/enc/vkpoljjpkj/out/v1/502bcf68b3514cd28a220e6f0a43816f/cenc.mpd
 #EXTINF:-1 player-buffer="5" group-title="Al-Hilal vs Abha",FOX SOCCER+ HD
@@ -69,3 +67,5 @@ https://livetv.hotstar.com/mp1/gec-india-1540065782/fce958099ca84fc3b980e651a4a6
 https://ubuntu.fromthyheart.site/dailymotion/live/playlist/1.m3u8
 #EXTINF:-1 player-buffer="5" group-title="Monday Night RAW",CRICFy HD
 https://edgestream2.pro/hls/zeuryuegn48.m3u8
+#EXTINF:-1 player-buffer="5" group-title="Al-Riyadh vs Al-Ittihad",CRICFy LIVE
+https://live3979.zundrixmediapipeline.com/live/channel11.m3u8
