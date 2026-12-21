@@ -1,71 +1,37 @@
 {
   "name": "FanCode Live Matches API",
-  "updatedAt": "21/12/2026, 4:08:17 am",
-  "total_matches": 36,
-  "live_matches": 3,
+  "updatedAt": "21/12/2026, 6:28:59 am",
+  "total_matches": 35,
+  "live_matches": 2,
   "upcoming_matches": 33,
   "matches": [
     {
       "category": "Cricket",
-      "title": "Pakistan Women Vs West Indies Women",
+      "title": "Tasmania Women Vs Victoria Women",
       "tournament": null,
-      "match_id": "4251265",
-      "status": "LIVE",
-      "startTime": null,
-      "image": "https://www.fancode.com/skillup-uploads/cms-media/WI-vs-PAK_odi_fc-web.png",
-      "language": "ENGLISH",
-      "streams": {
-        "primary": "https://fancode.droozy.workers.dev/4251265_english_hls_5b5547c61b37766_7ta-di_h264/index.m3u8",
-        "fancode_cdn": "https://fancode.droozy.workers.dev/4251265_english_hls_5b5547c61b37766_7ta-di_h264/index.m3u8"
-      }
-    },
-    {
-      "category": "Football",
-      "title": "Castellón Vs Granada",
-      "tournament": null,
-      "match_id": "4251623",
-      "status": "LIVE",
-      "startTime": null,
-      "image": "https://images.fancode.com/aig/match/v1797164445600/4251623_CASACARDS_SPORTY_APP.png",
-      "language": "ENGLISH",
-      "streams": {
-        "primary": "https://fancode.droozy.workers.dev/4251623_english_hls_0c1c56e39652230_7ta-di_h264/index.m3u8",
-        "fancode_cdn": "https://fancode.droozy.workers.dev/4251623_english_hls_0c1c56e39652230_7ta-di_h264/index.m3u8"
-      }
-    },
-    {
-      "category": "Football",
-      "title": "Deportivo De La Coruna Vs Real Madrid",
-      "tournament": null,
-      "match_id": "4247732",
-      "status": "LIVE",
-      "startTime": null,
-      "image": "https://www.fancode.com/skillup-uploads/cms-media/4247732_53004_COR_RM_FC-App.png",
-      "language": "ENGLISH",
-      "streams": {
-        "primary": "https://fancode.droozy.workers.dev/4247732_english_hls_f5601f557c85953_1ta-di_h264/index.m3u8",
-        "fancode_cdn": "https://fancode.droozy.workers.dev/4247732_english_hls_f5601f557c85953_1ta-di_h264/index.m3u8"
-      }
-    },
-    {
-      "category": "Cricket",
-      "title": "Tasmania Women vs Victoria Women",
-      "tournament": "Women's National Cricket League, 2026-27",
       "match_id": "4249539",
-      "status": "UPCOMING",
-      "startTime": "05:00:00 AM 21-12-2026",
+      "status": "LIVE",
+      "startTime": null,
       "image": "https://www.fancode.com/skillup-uploads/cms-media/4249539_53075_TAS-W_VCT-W_fc-web.jpg",
-      "language": null
+      "language": "ENGLISH",
+      "streams": {
+        "primary": "https://fancode.droozy.workers.dev/4249539_english_hls_9d9f3a5d7578273_1ta-di_h264/index.m3u8",
+        "fancode_cdn": "https://fancode.droozy.workers.dev/4249539_english_hls_9d9f3a5d7578273_1ta-di_h264/index.m3u8"
+      }
     },
     {
       "category": "Cricket",
-      "title": "New Zealand vs Australia",
-      "tournament": "New Zealand tour of Australia, 2026-27",
+      "title": "New Zealand Vs Australia",
+      "tournament": null,
       "match_id": "4250960",
-      "status": "PAUSED",
-      "startTime": "06:00:00 AM 17-12-2026",
+      "status": "LIVE",
+      "startTime": null,
       "image": "https://www.fancode.com/skillup-uploads/cms-media/Australia-vs-New-Zealand-Test-Series-webl_1797415968505.png",
-      "language": null
+      "language": "ENGLISH",
+      "streams": {
+        "primary": "https://fancode.droozy.workers.dev/4250960_english_hls_f92c6d849d91969_2ta-di_h264/index.m3u8",
+        "fancode_cdn": "https://fancode.droozy.workers.dev/4250960_english_hls_f92c6d849d91969_2ta-di_h264/index.m3u8"
+      }
     },
     {
       "category": "Cricket",
@@ -178,16 +144,6 @@
       "language": null
     },
     {
-      "category": "Golf",
-      "title": "LA vs DET",
-      "tournament": "WTGL 2026",
-      "match_id": "4250623",
-      "status": "UPCOMING",
-      "startTime": "06:30:00 AM 22-12-2026",
-      "image": "https://www.fancode.com/skillup-uploads/cms-media/FC_Sports_Default_Golf-old.jpg",
-      "language": null
-    },
-    {
       "category": "Cricket",
       "title": "TBC vs TBC",
       "tournament": "Haridwar T20 League 2026",
@@ -195,6 +151,16 @@
       "status": "UPCOMING",
       "startTime": "01:00:00 PM 22-12-2026",
       "image": "https://www.fancode.com/skillup-uploads/cms-media/FC_Sports_Default_cricket-old.jpg",
+      "language": null
+    },
+    {
+      "category": "Golf",
+      "title": "LA vs DET",
+      "tournament": "WTGL 2026",
+      "match_id": "4250623",
+      "status": "UPCOMING",
+      "startTime": "06:30:00 AM 22-12-2026",
+      "image": "https://www.fancode.com/skillup-uploads/cms-media/FC_Sports_Default_Golf-old.jpg",
       "language": null
     },
     {
@@ -375,6 +341,26 @@
       "status": "UPCOMING",
       "startTime": "03:00:00 PM 25-12-2026",
       "image": "https://www.fancode.com/skillup-uploads/cms-media/4251688_53196_WAL_BLS_fc-Web.jpg",
+      "language": null
+    },
+    {
+      "category": "Cricket",
+      "title": "Australia vs New Zealand",
+      "tournament": "New Zealand tour of Australia, 2026-27",
+      "match_id": "4250961",
+      "status": "UPCOMING",
+      "startTime": "05:00:00 AM 26-12-2026",
+      "image": "https://www.fancode.com/skillup-uploads/cms-media/Australia-vs-New-Zealand-Test-Series-webl_1797415968505.png",
+      "language": null
+    },
+    {
+      "category": "Cricket",
+      "title": "Sydney Sixers vs Brisbane Heat",
+      "tournament": "Big Bash League, 2026-27",
+      "match_id": "4251278",
+      "status": "UPCOMING",
+      "startTime": "12:35:00 PM 26-12-2026",
+      "image": "https://www.fancode.com/skillup-uploads/cms-media/4251278_53175_SIX_HEA_fc-web_1797426127796.jpg",
       "language": null
     }
   ]
